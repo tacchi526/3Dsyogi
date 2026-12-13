@@ -1,42 +1,36 @@
-// ShogiLogic.cs — 真の3D将棋ロジック (9x9x9 = 729マス、UnityEngine に依存しない)
-// 座標: 内部 x=0..8 (1筋..9筋), y=0..8 (高さ1..9、0が一番下), z=0..8 (1段..9段)
-// ユーザー座標 (x,y,z): x=筋 1〜9、y=高さ 1〜9、z=段 1〜9。内部座標 = ユーザー座標 - 1。
-// (5,1,7) と (5,2,7) は違うマス。同じ (x,z) でも y が違えば別マスに置ける。
-// 先手(Sente=0)は z が減る方向 (f=-1) へ進む。後手(Gote=1)は z が増える方向 (f=+1)。
-// ルール判定はすべて 3D で行う。Y は見た目の高さではなく、移動・王手・詰みの判定に使う本物の軸。
 using System;
 using System.Collections.Generic;
 
 public enum PieceKind
 {
     Empty = 0,
-    Fu = 1,      // 歩
-    Kyo = 2,     // 香
-    Kei = 3,     // 桂
-    Gin = 4,     // 銀
-    Kin = 5,     // 金
-    Kaku = 6,    // 角
-    Hisha = 7,   // 飛
-    King = 8,    // 玉/王
-    Tokin = 9,   // と
-    NariKyo = 10, // 成香
-    NariKei = 11, // 成桂
-    NariGin = 12, // 成銀
-    Uma = 13,    // 馬 (成角)
-    Ryu = 14     // 竜 (成飛)
+    Fu = 1,      
+    Kyo = 2,    
+    Kei = 3,     
+    Gin = 4,     
+    Kin = 5,     
+    Kaku = 6,    
+    Hisha = 7,   
+    King = 8,    
+    Tokin = 9,   
+    NariKyo = 10, 
+    NariKei = 11, 
+    NariGin = 12, 
+    Uma = 13,    
+    Ryu = 14     
 }
 
 public struct Piece
 {
     public PieceKind kind;
-    public int owner; // 0=先手, 1=後手, -1=空
+    public int owner; 
     public static Piece EmptyPiece { get { return new Piece { kind = PieceKind.Empty, owner = -1 }; } }
     public bool IsEmpty { get { return kind == PieceKind.Empty; } }
 }
 
 public struct ShogiMove
 {
-    public int fromX, fromY, fromZ; // 打つ場合は -1
+    public int fromX, fromY, fromZ; 
     public int toX, toY, toZ;
     public bool isDrop;
     public PieceKind dropKind; // 打つ駒 (成る前の種類)
@@ -45,7 +39,6 @@ public struct ShogiMove
     public bool IsValid { get { return toX >= 0 && toX < 9 && toY >= 0 && toY < 9 && toZ >= 0 && toZ < 9; } }
 }
 
-// 方向ベクトル (dx,dy,dz)。各成分は -1/0/1。
 public struct Dir
 {
     public int dx, dy, dz;
@@ -120,7 +113,6 @@ public class ShogiLogic
                k == PieceKind.NariGin || k == PieceKind.Uma || k == PieceKind.Ryu;
     }
 
-    // 表示用1〜2文字。成香/成桂/成銀は2文字、それ以外は1文字。
     public static string DisplayText(Piece p)
     {
         if (p.IsEmpty) return "";
@@ -215,8 +207,6 @@ public class ShogiLogic
         return false;
     }
 
-    // ---- 方向セット (先手基準。後手は dz の符号を反転して使う) ----
-    // 1マス移動の方向
     static List<Dir> StepDirs(PieceKind kind, int owner)
     {
         int f = owner == Sente ? -1 : 1; // 前進方向 (dz)
@@ -232,7 +222,6 @@ public class ShogiLogic
             case PieceKind.NariKyo:
             case PieceKind.NariKei:
             case PieceKind.NariGin:
-                // 金: 後ろ斜め (dz=-f かつ dx≠0 または dy≠0) を除く全方向 = 18方向
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
                 {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
@@ -241,7 +230,6 @@ public class ShogiLogic
                 }
                 break;
             case PieceKind.Gin:
-                // 銀: dz=f の9方向 + dz=-f かつ (dx,dy)≠(0,0) の8方向 = 17方向
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++)
                 {
                     list.Add(new Dir(dx, dy, f));
@@ -249,17 +237,15 @@ public class ShogiLogic
                 }
                 break;
             case PieceKind.Fu:
-                list.Add(new Dir(0, 0, f)); // 前に1マス
-                list.Add(new Dir(0, 1, 0)); // 上に1マス
+                list.Add(new Dir(0, 0, f)); 
+                list.Add(new Dir(0, 1, 0)); 
                 break;
             case PieceKind.Uma:
-                // 馬: 1マス直交6方向 (角のすべりは別)
                 list.Add(new Dir(1, 0, 0)); list.Add(new Dir(-1, 0, 0));
                 list.Add(new Dir(0, 1, 0)); list.Add(new Dir(0, -1, 0));
                 list.Add(new Dir(0, 0, 1)); list.Add(new Dir(0, 0, -1));
                 break;
             case PieceKind.Ryu:
-                // 竜: 1マス斜め方向 (0でない成分が2つ以上の隣接セル = 20方向)
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
                 {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
@@ -271,7 +257,6 @@ public class ShogiLogic
         return list;
     }
 
-    // すべり移動の方向
     static List<Dir> SlideDirs(PieceKind kind, int owner)
     {
         int f = owner == Sente ? -1 : 1;
@@ -280,14 +265,12 @@ public class ShogiLogic
         {
             case PieceKind.Hisha:
             case PieceKind.Ryu:
-                // 飛: X・Y・Zいずれかの軸に沿って任意の距離 (3Dルーク)
                 list.Add(new Dir(1, 0, 0)); list.Add(new Dir(-1, 0, 0));
                 list.Add(new Dir(0, 1, 0)); list.Add(new Dir(0, -1, 0));
                 list.Add(new Dir(0, 0, 1)); list.Add(new Dir(0, 0, -1));
                 break;
             case PieceKind.Kaku:
             case PieceKind.Uma:
-                // 角: 斜めに任意の距離。各成分 -1/0/1 で 0でない成分が2つ以上 = 20方向
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
                 {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
@@ -296,7 +279,6 @@ public class ShogiLogic
                 }
                 break;
             case PieceKind.Kyo:
-                // 香: 前にまっすぐ、または上にまっすぐ
                 list.Add(new Dir(0, 0, f));
                 list.Add(new Dir(0, 1, 0));
                 break;
@@ -328,7 +310,6 @@ public class ShogiLogic
         return true;
     }
 
-    // ---- 攻撃判定 (玉への到達可能性。ピンなどは考慮しない純粋な動き判定) ----
     public bool IsSquareAttacked(int tx, int ty, int tz, int byOwner)
     {
         for (int x = 0; x < 9; x++) for (int y = 0; y < 9; y++) for (int z = 0; z < 9; z++)
@@ -345,14 +326,11 @@ public class ShogiLogic
         Piece p = board[fx, fy, fz];
         int dx = tx - fx, dy = ty - fy, dz = tz - fz;
         if (dx == 0 && dy == 0 && dz == 0) return false;
-        // 1マス移動で届くか
         foreach (var d in StepDirs(p.kind, p.owner))
             if (dx == d.dx && dy == d.dy && dz == d.dz) return true;
-        // 桂のジャンプで届くか
         if (p.kind == PieceKind.Kei)
             foreach (var d in KnightJumps(p.owner))
                 if (dx == d.dx && dy == d.dy && dz == d.dz) return true;
-        // すべりで届くか
         foreach (var d in SlideDirs(p.kind, p.owner))
         {
             int k = 0;
@@ -426,7 +404,6 @@ public class ShogiLogic
         return list;
     }
 
-    // ---- 合法手 (自玉が取られないものだけ) ----
     public List<ShogiMove> LegalMovesFrom(int x, int y, int z)
     {
         var result = new List<ShogiMove>();
@@ -440,7 +417,6 @@ public class ShogiLogic
         return result;
     }
 
-    // 打ち駒の合法手 (空いている (x,y,z) すべてが候補)
     public List<ShogiMove> LegalDrops(PieceKind dropKind)
     {
         var result = new List<ShogiMove>();
@@ -459,8 +435,6 @@ public class ShogiLogic
 
     bool IsDropSquareLegal(PieceKind kind, int x, int y, int z)
     {
-        // 行き場のない駒 (z のみで決まる。y は関係なし)
-        // 先手: 歩・香は z=1 (内部 z=0)、桂は z=1,2 (内部 z=0,1)。後手は反転。
         if (kind == PieceKind.Fu || kind == PieceKind.Kyo)
         {
             if (turn == Sente && z == 0) return false;
@@ -471,7 +445,6 @@ public class ShogiLogic
             if (turn == Sente && z <= 1) return false;
             if (turn == Gote && z >= 7) return false;
         }
-        // 二歩: 同じ x (筋) に自軍の不成の歩が1つでもあれば、その x には歩を打てない (y・z は問わない)
         if (kind == PieceKind.Fu)
         {
             for (int yy = 0; yy < 9; yy++) for (int zz = 0; zz < 9; zz++)
@@ -539,7 +512,6 @@ public class ShogiLogic
         moveCount++;
     }
 
-    // 合法手なら適用して true
     public bool ApplyMove(ShogiMove m)
     {
         if (!IsLegalMove(m)) return false;
